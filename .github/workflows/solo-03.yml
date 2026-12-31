@@ -1,0 +1,30 @@
+name: Verify and publish Jianghu Solo v0.3
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/solo-03.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'szara7678/Jianghu2-KO'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check package and add trainer to v1.3
+        shell: bash
+        run: |
+          set -euo pipefail
+          get_file() {
+            gh api "repos/$GITHUB_REPOSITORY/contents/$1?ref=$GITHUB_SHA" --jq .content | base64 --decode > "$2"
+          }
+          get_file downloads/JianghuSolo_v03.zip JianghuSolo_v03.zip
+          get_file downloads/v1.3.md notes.md
+          get_file trainer/JianghuSolo.cs trainer.cs
+          echo '6737ef2647ec25bce2fa1a3507ca99aa97dd6597785e6c9379b5f6e5ee4ccde3  JianghuSolo_v03.zip' | sha256sum -c -
+          unzip -tq JianghuSolo_v03.zip
+          unzip -p JianghuSolo_v03.zip source/JianghuSolo.cs | cmp - trainer.cs
+          gh release upload v1.3 --repo "$GITHUB_REPOSITORY" JianghuSolo_v03.zip
+          gh release edit v1.3 --repo "$GITHUB_REPOSITORY" --title '하일참강호 2 한글패치 v1.3 전체판 · Steam 1.1.51(95) | 강호 Solo v0.3' --notes-file notes.md
