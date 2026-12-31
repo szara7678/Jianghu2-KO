@@ -1,4 +1,4 @@
-name: Publish verified Korean full install v1.3
+name: Verify and publish optional Solo and Korean update packages
 on:
   push:
     branches: [main]
@@ -6,21 +6,26 @@ on:
 permissions:
   contents: write
 jobs:
-  package:
+  publish:
     if: github.repository == 'szara7678/Jianghu2-KO'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Reassemble v1.3 and verify original ZIP
+      - name: Verify all ZIPs, attach new downloads and refresh the v1.3 release
         shell: bash
         run: |
           set -euo pipefail
-          for part in 40b351c522c0182d98dfb4498552a6a77db428aa f19de4db119c64bc0e0243227e9388a794a9d42d; do
-            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$part" --jq .content | base64 --decode >> Jianghu2_KO_v13.zip
-          done
-          echo "fe2aecf2ebf68a952526bc80624c59d386caf1114bdda5c732c07ebdcdca460f  Jianghu2_KO_v13.zip" | sha256sum -c -
-          unzip -tq Jianghu2_KO_v13.zip
-      - name: Attach first install package to the existing release
-        run: gh release upload v1.3 Jianghu2_KO_v13.zip --repo "$GITHUB_REPOSITORY"
+          fetch_file() {
+            gh api "repos/$GITHUB_REPOSITORY/contents/$1?ref=$GITHUB_SHA" --jq .content | base64 --decode > "$2"
+          }
+          fetch_file downloads/SHA256SUMS.txt SHA256SUMS.txt
+          fetch_file downloads/v1.3.md notes.md
+          gh release download v1.3 --repo "$GITHUB_REPOSITORY" --pattern Jianghu2_KO_v13.zip
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/e9f6a34e2f89d80f260d2a4931762d93a58c18a0" --jq .content | base64 --decode > Jianghu2_KO_v12_to_v13.zip
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/9ef2778baee20e3d371c8ad10da19c4d0e0dbfbc" --jq .content | base64 --decode > JianghuSolo_v02.zip
+          sha256sum -c SHA256SUMS.txt
+          for z in *.zip; do unzip -tq "$z"; done
+          gh release upload v1.3 --repo "$GITHUB_REPOSITORY" Jianghu2_KO_v12_to_v13.zip JianghuSolo_v02.zip
+          gh release edit v1.3 --repo "$GITHUB_REPOSITORY" --title '하일참강호 2 한글패치 v1.3 전체판 · Steam 1.1.51(95) | 강호 Solo v0.2' --notes-file notes.md
