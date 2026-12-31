@@ -1,0 +1,26 @@
+name: Publish verified Korean full install v1.3
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/package-v13.yml']
+permissions:
+  contents: write
+jobs:
+  package:
+    if: github.repository == 'szara7678/Jianghu2-KO'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Reassemble v1.3 and verify original ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          for part in 40b351c522c0182d98dfb4498552a6a77db428aa f19de4db119c64bc0e0243227e9388a794a9d42d; do
+            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$part" --jq .content | base64 --decode >> Jianghu2_KO_v13.zip
+          done
+          echo "fe2aecf2ebf68a952526bc80624c59d386caf1114bdda5c732c07ebdcdca460f  Jianghu2_KO_v13.zip" | sha256sum -c -
+          unzip -tq Jianghu2_KO_v13.zip
+      - name: Attach first install package to the existing release
+        run: gh release upload v1.3 Jianghu2_KO_v13.zip --repo "$GITHUB_REPOSITORY"
