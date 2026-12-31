@@ -5,7 +5,7 @@ using SweetPotato;
 using UnityEngine;
 public class ItemPrototype {
  public static Dictionary<long,ItemPrototype> mTemplateList=new Dictionary<long,ItemPrototype>();
- public long itemId,nameId,attributeId;public string miscvalue2;public int levelPro=16;public int type,subType,quality,overlapMax;public string name;
+ public long wordentrygroup; public int wordentrycountMax,partType,randomattricount;public long itemId,nameId,attributeId;public string miscvalue2;public int levelPro=16;public int type,subType,quality,overlapMax;public string name;
  public static string GetNameStr(ItemPrototype p,bool color)=>p.name;
  public static void Add(long id,int t,int sub,string name,int limit=99999,int quality=14,long key=-1) {
   mTemplateList[id]=new ItemPrototype{itemId=id,type=t,subType=sub,nameId=key<0?id:key,name=name,overlapMax=limit,quality=quality};
@@ -53,13 +53,43 @@ public static class BaseProbability {
  };
  public static Dictionary<int,int> GetRatioDic(int k)=>db.ContainsKey(k)?db[k]:null;
 }
+public class WordEntryType {
+ public int partType,wordfunction;
+ public static WordEntryType GetWordEntryType(int i)=>null;
+}
+public class AnswerViewNew {
+ public static bool IsMatchAnswerExtraConditions(object c,object r)=>false;
+}
+public class WordEntry {
+ public static Dictionary<long,List<WordEntry>> table=new Dictionary<long,List<WordEntry>>();
+ public static List<WordEntry> GetWordEntryByGroup(long g)=>table.ContainsKey(g)?table[g]:null;
+ public long id,groupId;public int worldType,min,max,quality,rate,ratetype;
+ public object condition;public string name;public WordEntryType wordEntryType;
+}
+public class WordEntryItem {
+ public long id;public int value;
+ public WordEntryItem(long key,int v){id=key;value=v;}
+ public string Name_NOS()=>"<color=red>옵션</color>";
+ public string Description_NOSNew(bool b)=>Name_NOS()+value;
+}
+public class Item {
+ public long m_pProtoId;
+ public int m_Quality,m_Level;
+ public Dictionary<int,int> m_BaseAttri=new Dictionary<int,int>();
+ public List<WordEntryItem> m_WordEntryList=new List<WordEntryItem>();
+ public void CreateData(int q,int lv){m_Quality=q;m_Level=lv;m_BaseAttri.Clear();m_WordEntryList.Clear();}
+ public void ReplaceWordItem(List<WordEntryItem> w){m_WordEntryList.Clear();m_WordEntryList.AddRange(w);}
+}
 public class ItemStorage {
+ public List<Item> m_ItemLocker=new List<Item>();public Item reuse;
  public bool full;public int calls;public long last;
  public Dictionary<long,int> bag=new Dictionary<long,int>();
  public int GetItemCount(long id,bool eq)=>bag.ContainsKey(id)?bag[id]:0;
  public bool CheckCanCreateAndAddByItemId(long id,int n)=>!full;
- public void CreateAndAddByItemId(long id,int n,bool popup,int w,int q) {
+ public Item CreateAndAddByItemId(long id,int n,bool popup,int w,int q) {
   calls++;last=id;bag[id]=GetItemCount(id,false)+n;
+  if(reuse!=null)return reuse;
+  var it=new Item{m_pProtoId=id,m_Quality=q};m_ItemLocker.Add(it);return it;
  }
 }
 namespace BepInEx {
@@ -239,6 +269,11 @@ public class Tests {
   WorldManager.Instance.m_PlayerEntity=q;
   tick(KeyCode.F10);check(!Cursor.visible && Cursor.lockState==CursorLockMode.Locked && Input.imeCompositionMode==IMECompositionMode.Auto);
   tick(KeyCode.F8);click("비급 · 아이템 검색");
+  click("회복 · 능력치");q.m_AttriManager.a[89]=900;q.m_AttriManager.a[33]=123;
+  click("현재 경공 입력");edit("target","901");click("현재 경공 값 설정");check(q.m_AttriManager.a[33]==123);
+  click("F3   경공  OFF");edit("target","345");click("현재 경공 값 설정");tick();
+  check(q.m_AttriManager.a[33]==345 && q.m_AttriManager.a[89]==900);
+  click("비급 · 아이템 검색");
   foreach(var path in args) {
    ItemPrototype.mTemplateList=new Dictionary<long,ItemPrototype>();
    ItemEquip.mTemplateList.Clear();FormulaBaseAttri.mTemplateGroupList.Clear();
@@ -259,6 +294,19 @@ public class Tests {
     var proto=ItemPrototype.mTemplateList[id];proto.levelPro=int.Parse(r[7]);proto.miscvalue2=r[8];proto.attributeId=long.Parse(r[9]);
     if(r[10]!="-1")ItemEquip.mTemplateList[id]=new ItemEquip{subTypeId=uint.Parse(r[10])};
     if(r[6]!="" && r[5]!="0")expected++;
+   }
+   WordEntry.table.Clear();
+   foreach(string line in File.ReadAllLines(Path.ChangeExtension(path,"gear"))){
+    var r=line.Split('\t');var pr=ItemPrototype.mTemplateList[long.Parse(r[0])];
+    pr.wordentrygroup=long.Parse(r[1]);pr.wordentrycountMax=int.Parse(r[2]);pr.partType=int.Parse(r[3]);
+   }
+   foreach(string line in File.ReadAllLines(Path.ChangeExtension(path,"affix"))){
+    var r=line.Split('\t');
+    var w=new WordEntry{id=long.Parse(r[0]),worldType=int.Parse(r[1]),groupId=long.Parse(r[2]),ratetype=int.Parse(r[3]),rate=int.Parse(r[4]),
+     min=int.Parse(r[5]),max=int.Parse(r[6]),condition=r[7]=="0"?null:new object(),quality=int.Parse(r[8]),
+     wordEntryType=new WordEntryType{wordfunction=int.Parse(r[9]),partType=int.Parse(r[10])},name=r[11]};
+    if(!WordEntry.table.ContainsKey(w.groupId))WordEntry.table[w.groupId]=new List<WordEntry>();
+    WordEntry.table[w.groupId].Add(w);
    }
    click("갱신");click("지우기");
    var rows=(System.Collections.IList)typeof(JianghuSolo.Trainer).GetField("matches",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).GetValue(t);
@@ -292,6 +340,66 @@ public class Tests {
    check(GUI.labels.Exists(l=>l.Contains("3 / ")));
    click("이름순");click("단계 높은순");click("내공순");click("품질 높은순");
    check(expected==rows.Count);
+   click("지우기");click("경공 회복약");
+   check(rows.Count==4 && find("18095")!=null && find("18096")!=null && find("18097")!=null && find("18100")==null);
+   click("지우기");click("장비");click("품질 낮은순");
+   check(GUI.buttons.Exists(s=>s.Contains("품질 1")));
+   click("단계 낮은순");click("품질 전체");click("단계 전체");
+   check(rows.Count>0 && GUI.buttons.Exists(s=>s.Contains("Lv.1")));
+   click("지우기");edit("query","50569");select("50569");click("가방에 추가");
+   var old=bag.m_ItemLocker[bag.m_ItemLocker.Count-1];
+   click("장비 맞춤 설정");click("전체 최대");refresh();
+   int topCount=GUI.buttons.FindAll(s=>s=="빼기").Count+1;
+   Console.WriteLine("50569 slots "+topCount);
+   int expectedSlots=path.Contains("xiane")?6:7;check(topCount==expectedSlots);
+   int price=bag.calls;bag.full=true;click("설정 장비 1개 추가");check(price==bag.calls);bag.full=false;
+   click("설정 장비 1개 추가");check(price+1==bag.calls);
+   var newGear=bag.m_ItemLocker[bag.m_ItemLocker.Count-1];
+   check(newGear.m_Quality==4 && newGear.m_Level==6 && old.m_Quality==-1 && newGear!=old);
+   var eq=ItemPrototype.mTemplateList[50569];
+   var formula=FormulaBaseAttri.mTemplateGroupList[eq.attributeId].Find(r=>r.rate==75 && r.attriType==20);
+   check(newGear.m_BaseAttri[20]==Math.Max(formula.minRandom,formula.maxRandom-1));
+   check(newGear.m_WordEntryList.Count==expectedSlots && newGear.m_WordEntryList[0].id==8007000);
+   var available=WordEntry.table[eq.wordentrygroup];
+   foreach(var row in newGear.m_WordEntryList){
+    var opt=available.Find(x=>x.id==row.id);
+    check(row.value==Math.Max(opt.min,opt.max) && opt.wordEntryType.partType==eq.partType);
+   }
+   click("3 정교");click("Lv.4");click("선택 초기화");refresh();
+   string manual=GUI.buttons.Find(s=>s.StartsWith("등급 ") && s.Contains("#"));
+   click(manual);var key1=manual.Split('#')[1];var chosen=available.Find(r=>r.id==long.Parse(key1));
+   edit("roll"+key1,"999999");click("설정 장비 1개 추가");check(bag.calls==price+1);
+   edit("roll"+key1,chosen.min.ToString());
+   chosen.condition=new object();click("설정 장비 1개 추가");check(bag.calls==price+1);chosen.condition=null;
+   click("설정 장비 1개 추가");check(bag.calls==price+2);
+   var direct=bag.m_ItemLocker[bag.m_ItemLocker.Count-1];
+   check(direct.m_Quality==2 && direct.m_Level==3 && direct.m_WordEntryList.Count==2 && direct.m_WordEntryList[1].value==chosen.min);
+   bag.reuse=direct;click("전체 최대");click("설정 장비 1개 추가");check(direct.m_Level==3 && direct.m_WordEntryList.Count==2);bag.reuse=null;
+   click("1 열등");click("설정 장비 1개 추가");check(bag.m_ItemLocker[bag.m_ItemLocker.Count-1].m_WordEntryList.Count==0);
+   click("목록으로");click("지우기");edit("query","37009");select("37009");click("장비 맞춤 설정");click("전체 최대");click("설정 장비 1개 추가");
+   var plain=bag.m_ItemLocker[bag.m_ItemLocker.Count-1];
+   check(plain.m_pProtoId==37009 && plain.m_WordEntryList.Count==0 && plain.m_Quality==4 && plain.m_Level==6);
+   click("목록으로");click("지우기");
+   if(dark){
+    edit("query","2701200");select("2701200");click("장비 맞춤 설정");click("전체 최대");
+    click("Lv.3");click("설정 장비 1개 추가");
+    var sword=bag.m_ItemLocker[bag.m_ItemLocker.Count-1];
+    check(sword.m_pProtoId==2701200 && sword.m_Level==6 && sword.m_BaseAttri[20]==43581 && sword.m_WordEntryList.Count==8);
+    click("목록으로");click("지우기");
+   }
+   click("장비");
+   foreach(var order in new[]{"품질 높은순","품질 낮은순","단계 높은순","단계 낮은순"}){
+    click(order);int prevRank=0;bool sorted=true;
+    foreach(var obj in rows){
+     var band=obj.GetType().GetField(order.StartsWith("품질")?"q":"lv").GetValue(obj);
+     int rank=(int)band.GetType().GetField("min").GetValue(band);
+     if(rank==0)continue;
+     if(prevRank>0 && (order.EndsWith("낮은순")?prevRank>rank:prevRank<rank))sorted=false;
+     prevRank=rank;
+    }
+    check(sorted && prevRank>0);
+   }
+   click("지우기");
    click("지우기");click("추천만 보기");Console.WriteLine("Picks "+rows.Count);check(rows.Count>=65);
    click("지우기");
    foreach(string category in new[]{"비급·경공","장비","재료","소비","기타"}) {
