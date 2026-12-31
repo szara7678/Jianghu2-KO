@@ -5,11 +5,53 @@ using SweetPotato;
 using UnityEngine;
 public class ItemPrototype {
  public static Dictionary<long,ItemPrototype> mTemplateList=new Dictionary<long,ItemPrototype>();
- public long itemId,nameId;public int type,subType,quality,overlapMax;public string name;
+ public long itemId,nameId,attributeId;public string miscvalue2;public int levelPro=16;public int type,subType,quality,overlapMax;public string name;
  public static string GetNameStr(ItemPrototype p,bool color)=>p.name;
  public static void Add(long id,int t,int sub,string name,int limit=99999,int quality=14,long key=-1) {
   mTemplateList[id]=new ItemPrototype{itemId=id,type=t,subType=sub,nameId=key<0?id:key,name=name,overlapMax=limit,quality=quality};
  }
+}
+public class ItemEquip {
+ public static Dictionary<long,ItemEquip> mTemplateList=new Dictionary<long,ItemEquip>();
+ public uint subTypeId;
+}
+public class FormulaBaseAttri {
+ public static Dictionary<long,List<FormulaBaseAttri>> mTemplateGroupList=new Dictionary<long,List<FormulaBaseAttri>>();
+ public int rate,attriType,maxRandom,minRandom;
+}
+public static class BaseProbability {
+ public static Dictionary<int,Dictionary<int,int>> db=new Dictionary<int,Dictionary<int,int>>{
+ {1,new Dictionary<int,int>{{0,1000},{1,2000},{2,5000}}},
+ {10,new Dictionary<int,int>{{0,10000}}},
+ {11,new Dictionary<int,int>{{1,10000}}},
+ {12,new Dictionary<int,int>{{2,10000}}},
+ {13,new Dictionary<int,int>{{3,10000}}},
+ {14,new Dictionary<int,int>{{4,10000}}},
+ {15,new Dictionary<int,int>{{5,10000}}},
+ {16,new Dictionary<int,int>{{6,10000}}},
+ {17,new Dictionary<int,int>{{7,10000}}},
+ {18,new Dictionary<int,int>{{8,10000}}},
+ {19,new Dictionary<int,int>{{9,10000}}},
+ {20,new Dictionary<int,int>{{0,8000},{1,2000}}},
+ {21,new Dictionary<int,int>{{0,6500},{1,3000},{2,500}}},
+ {22,new Dictionary<int,int>{{1,8000},{2,2000}}},
+ {23,new Dictionary<int,int>{{2,8000},{3,2000}}},
+ {24,new Dictionary<int,int>{{2,5000},{3,4500},{4,500}}},
+ {25,new Dictionary<int,int>{{3,7000},{4,3000}}},
+ {26,new Dictionary<int,int>{{4,7000},{5,3000}}},
+ {27,new Dictionary<int,int>{{4,8000},{5,1700},{6,300}}},
+ {28,new Dictionary<int,int>{{5,9500},{6,500}}},
+ {29,new Dictionary<int,int>{{0,4000},{1,3000},{2,1200},{3,800},{4,500},{5,300},{6,200}}},
+ {30,new Dictionary<int,int>{{1,4000},{2,3000},{3,2000},{4,1000}}},
+ {1000,new Dictionary<int,int>{{0,4500},{1,2500},{2,1650},{3,1050},{4,300}}},
+ {1001,new Dictionary<int,int>{{0,4500},{1,3000},{2,2500}}},
+ {1002,new Dictionary<int,int>{{0,4500},{1,2500},{2,1650},{3,1350}}},
+ {1003,new Dictionary<int,int>{{1,4800},{2,2950},{3,1650},{4,600}}},
+ {1004,new Dictionary<int,int>{{2,5400},{3,2850},{4,1750}}},
+ {1005,new Dictionary<int,int>{{3,6750},{4,3250}}},
+
+ };
+ public static Dictionary<int,int> GetRatioDic(int k)=>db.ContainsKey(k)?db[k]:null;
 }
 public class ItemStorage {
  public bool full;public int calls;public long last;
@@ -52,7 +94,7 @@ namespace UnityEngine {
  public class GUI {
   public static GUI skin=new GUI();public object label,textField;
   public static string pending,focus,input,control;
-  public static List<string> buttons=new List<string>();
+  public static List<string> labels=new List<string>(); public static List<string> buttons=new List<string>();
   public static void SetNextControlName(string id){control=id;}
   public static void FocusControl(string id){focus=id;}
   public static string GetNameOfFocusedControl()=>focus;
@@ -62,7 +104,7 @@ namespace UnityEngine {
   public static Color color;public static Matrix4x4 matrix;public static int depth;
   public static string click;
   public static void DrawTexture(Rect r,Texture2D tex){}
-  public static void Label(Rect r,string v,GUIStyle s){}
+  public static void Label(Rect r,string v,GUIStyle s){labels.Add(v);}
   public static bool Button(Rect r,string v,GUIStyle s) {buttons.Add(v);if(click!=v)return false;click=null;return true;}
  }
 }
@@ -88,7 +130,7 @@ public class Tests {
   typeof(JianghuSolo.Trainer).GetMethod("Update",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(t,null);
  }
  static void click(string s) {
-  GUI.buttons.Clear();GUI.click=s;
+  GUI.labels.Clear();GUI.buttons.Clear();GUI.click=s;
   typeof(JianghuSolo.Trainer).GetMethod("OnGUI",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(t,null);
   if(GUI.click!=null)throw new Exception("missing button: "+s);
  }
@@ -180,7 +222,7 @@ public class Tests {
   ItemPrototype.Add(77016,2,2,"철광석");
   ItemPrototype.Add(80001,1,1,"검",1);
   for(int i=1;i<=18;i++)ItemPrototype.Add(i,4,4,"음식"+i);
-  click("비급 · 아이템 검색");click("다음");check(find("8")!=null);click("이전");check(find("1")!=null);
+  click("비급 · 아이템 검색");click("번호순");click("다음");check(find("8")!=null);click("이전");check(find("1")!=null);
   click("신행백변");check(find("54601")!=null && find("6100960")==null);
   select("54601");check(bag.calls==0);click("가방에 추가");check(bag.last==54601 && bag.bag[54601]==1);
   edit("query","신 행 백");select("54601");edit("qty","5");click("가방에 추가");check(bag.bag[54601]==6);
@@ -199,11 +241,23 @@ public class Tests {
   tick(KeyCode.F8);click("비급 · 아이템 검색");
   foreach(var path in args) {
    ItemPrototype.mTemplateList=new Dictionary<long,ItemPrototype>();
+   ItemEquip.mTemplateList.Clear();FormulaBaseAttri.mTemplateGroupList.Clear();
+   foreach(var l in File.ReadAllLines(Path.ChangeExtension(path,"stats"))) {
+    var kv=l.Split('\t');var table=new List<FormulaBaseAttri>();
+    foreach(string pack in kv[1].Split(';')) {
+     string[] a1=pack.Split(',');
+     table.Add(new FormulaBaseAttri{rate=int.Parse(a1[0]),attriType=int.Parse(a1[1]),minRandom=int.Parse(a1[2]),maxRandom=int.Parse(a1[3])});
+    }
+    FormulaBaseAttri.mTemplateGroupList.Add(long.Parse(kv[0]),table);
+   }
    int expected=0;
    foreach(string line in File.ReadAllLines(path)) {
     string[] r=line.Split('\t');
-    if (r.Length!=7)throw new Exception("invalid test row");
+    if (r.Length!=11)throw new Exception("invalid test row");
     ItemPrototype.Add(long.Parse(r[0]),int.Parse(r[1]),int.Parse(r[2]),r[6],int.Parse(r[4]),int.Parse(r[3]),long.Parse(r[5]));
+    long id=long.Parse(r[0]);
+    var proto=ItemPrototype.mTemplateList[id];proto.levelPro=int.Parse(r[7]);proto.miscvalue2=r[8];proto.attributeId=long.Parse(r[9]);
+    if(r[10]!="-1")ItemEquip.mTemplateList[id]=new ItemEquip{subTypeId=uint.Parse(r[10])};
     if(r[6]!="" && r[5]!="0")expected++;
    }
    click("갱신");click("지우기");
@@ -214,6 +268,53 @@ public class Tests {
    int prev=bag.calls;click("가방에 추가");check(bag.last==54601 && bag.calls==prev+1);
    edit("query","태극검");click("비급·경공");check(find("34042")!=null);
    click("전체");edit("query","철광석");click("재료");check(find("5002")!=null);
+   click("지우기");click("이동 추천");check(find("18100")!=null || rows.Count>=8);
+   check(rows.Count==10);edit("query","초상비");check(find("54058")!=null);
+   click("지우기");click("비급·경공");click("창곤 비급");click("품질 높은순");
+   check(find("34216")!=null && find("34216").Contains("품질 7"));
+   click("모두");click("격투 비급");check(find("34330")!=null);
+   click("장비");click("검");click("외공순");
+   bool dark=path.Contains("dangmo");
+   if(dark)check(find("2701200")!=null && find("2701200").Contains("43581"));
+   else check(GUI.buttons.Find(v=>v.Contains("    검    외공 ")).EndsWith("2212"));
+   if(!dark){edit("query","100017");check(find("100017").Contains("2212"));edit("query","");}
+   click("장비");click("갑옷");click("기혈순");check(rows.Count>0);
+   edit("query","50620");check(find("50620")!=null);
+   click("지우기");click("장비");edit("query","37009");check(find("37009").Contains("1~5"));
+   select("37009");check(GUI.labels.Exists(l=>l.Contains("확률 3%")));
+   click("모든 품질");check(rows.Count==0);
+   click("고정 품질");edit("query","50569");check(find("50569")!=null);
+   click("고정 5 이상");check(rows.Count==0);
+   click("무작위 품질");check(find("50569")!=null);
+   click("지우기");click("재료");click("광물");click("추천만 보기");check(rows.Count==3 && find("5045")!=null);
+   click("지우기");click("소비");click("단약");edit("query","재사용");check(find("18175")!=null);
+   click("지우기");click("번호순");edit("jump","3");click("쪽 이동");refresh();
+   check(GUI.labels.Exists(l=>l.Contains("3 / ")));
+   click("이름순");click("단계 높은순");click("내공순");click("품질 높은순");
+   check(expected==rows.Count);
+   click("지우기");click("추천만 보기");Console.WriteLine("Picks "+rows.Count);check(rows.Count>=65);
+   click("지우기");
+   foreach(string category in new[]{"비급·경공","장비","재료","소비","기타"}) {
+     click(category);
+     var sub=(List<string>)typeof(JianghuSolo.Trainer).GetField("subs",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).GetValue(t);
+     Console.Write(category+" "+sub.Count+" ");check(sub.Count<=17);
+   }
+   Console.WriteLine();
+   click("지우기");
+   if(Environment.GetEnvironmentVariable("EXPORT_CATALOG")=="1") {
+    using(var writer=new StreamWriter(path+".list")) {
+     foreach(var entry in rows) {
+      var type=entry.GetType();
+      string line="";
+      foreach(var field in new[]{"id","name","kind","category","outer","inner","life","tip"})line+=type.GetField(field).GetValue(entry)+"\t";
+      foreach(var field in new[]{"q","lv"}) {
+       var band=type.GetField(field).GetValue(entry);
+       foreach(var value in new[]{"min","max","chance"})line+=band.GetType().GetField(value).GetValue(band)+"\t";
+      }
+      writer.WriteLine(line.TrimEnd());
+     }
+    }
+   }
   }
   Console.WriteLine("PASS "+count);
  }

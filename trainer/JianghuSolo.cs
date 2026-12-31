@@ -6,7 +6,7 @@ using SweetPotato;
 using UnityEngine;
 
 namespace JianghuSolo {
-    [BepInPlugin("ko.jianghu2.solo", "Jianghu Solo", "0.3.0")]
+    [BepInPlugin("ko.jianghu2.solo", "Jianghu Solo", "0.4.0")]
     public sealed class Trainer : BaseUnityPlugin {
         bool panel, hp, mp, qg, energy, broken;
         PlayerEntity current;
@@ -43,7 +43,10 @@ namespace JianghuSolo {
             public ItemPrototype proto;
             public long id;
             public string name, folded, category;
-            public int kind;
+            public int kind,outer,inner,life;
+            public Band q,lv;
+            public string tip,tags;
+            public bool exact;
         }
         const int PageSize=7;
         readonly List<Entry> catalog=new List<Entry>(), matches=new List<Entry>();
@@ -78,7 +81,7 @@ namespace JianghuSolo {
         }
         void Hide() { panel=false; Capture(false); }
         void ClearList() {
-            source=null; catalog.Clear(); matches.Clear(); picked=null;
+            ResetSearch(); source=null; catalog.Clear(); matches.Clear(); picked=null;
             confirmQuest=false; page=filter=sourceCount=0; qty="1"; query="";
         }
         static string Fold(string s) {
@@ -87,19 +90,232 @@ namespace JianghuSolo {
             return b.ToString();
         }
         static string Short(string s,int max) {return s.Length>max?s.Substring(0,max-1)+"…":s;}
-        static string Category(int t,int sub,out int kind) {
-            if (t==3 && sub==15) {kind=1;return "경공 비급";}
-            if (t==3 && sub==16) {kind=1;return "비권";}
-            if (t==4 && (sub==15 || sub==16 || sub==17 || sub==20 || sub==21)) {
-                kind=1;return sub==17?"비술":sub==16?"서책":sub==20?"무학서":"무공 비급";
+        // Reading weights never rolls an item or changes the game's random state.
+        sealed class Band {
+            public int min,max;
+            public float chance;
+            public bool fixedValue { get {return min>0 && min==max;} }
+            public string range { get {return min==0?"?":min==max?min.ToString():min+"~"+max;} }
+        }
+        readonly Dictionary<int,Band> bands=new Dictionary<int,Band>();
+        Band Decode(int code) {
+            Band v;
+            if (bands.TryGetValue(code,out v)) return v;
+            v=new Band();
+            var weights=BaseProbability.GetRatioDic(code);
+            if (weights!=null) {
+                long sum=0;
+                foreach(var pair in weights) {
+                    if (pair.Value<=0 || pair.Key<0 || pair.Key>9) continue;
+                    int n=pair.Key+1;
+                    if(v.min==0 || n<v.min)v.min=n;
+                    v.max=Math.Max(v.max,n);sum+=pair.Value;
+                }
+                if(sum>0) v.chance=weights[v.max-1]*100f/sum;
             }
-            if (t==1 || t==8) {kind=2;return "장비";}
-            if (t==3) {kind=3;return "재료";}
-            if (t==4) {kind=4;return sub==7?"제조법":"소비";}
-            kind=5;return t==2?"임무 주의":"기타";
+            bands[code]=v;
+            return v;
+        }
+        static readonly Dictionary<long,string> Tips=new Dictionary<long,string>{
+            {54058, "지상 질주 · 이동 중 경공 키를 길게"},
+            {18100, "경공 최대치 +500 · 사용 횟수 조건 있음"},
+            {54603, "저공 비행 · 초상비로 달리는 중 경공 키"},
+            {54602, "공중 이동 · 공중에서 점프"},
+            {54060, "공중 도약 · 수련하면 3단 점프"},
+            {54601, "빠른 착지 · 공중에서 경공 키"},
+            {54063, "벽을 타고 달리기"},
+            {54059, "물 위에서 달리기"},
+            {54604, "수상 이동 중 전환"},
+            {54064, "수면을 딛고 도약"},
+            {100017, "검 · 외공 중심"},
+            {100018, "검 · 내공 중심"},
+            {100012, "도 · 외공 중심"},
+            {100013, "도 · 내공 중심"},
+            {100002, "창곤 · 외공 중심"},
+            {100003, "창곤 · 내공 중심"},
+            {100007, "격투 · 외공 중심"},
+            {100008, "격투 · 내공 중심"},
+            {50569, "신병 검 · 외공 중심"},
+            {50586, "신병 검 · 외공 중심"},
+            {50533, "신병 도 · 내공 중심"},
+            {50539, "신병 창곤 · 명중 중심"},
+            {50609, "신병 창곤 · 명중 중심"},
+            {50607, "신병 격투 · 요해 중심"},
+            {50618, "신병 격투 · 요해 중심"},
+            {100022, "암기 · 외공 중심"},
+            {100023, "암기 · 내공 중심"},
+            {82601, "검 · 명중 중심"},
+            {82602, "도 · 요해 중심"},
+            {82711, "검 · 외공 중심"},
+            {50620, "갑옷 · 기혈과 내외공 방어"},
+            {50622, "신발 · 진기와 경공 관련 능력"},
+            {50621, "허리띠 · 진기와 회피"},
+            {50623, "반지 · 내공 공격"},
+            {50625, "목걸이 · 외공 공격과 회피"},
+            {50624, "패옥 · 요해"},
+            {100046, "보물 · 사용 조건 확인"},
+            {34216, "창곤 · 7단계 무공"},
+            {34330, "격투 · 7단계 무공"},
+            {34719, "내공 계열 · 음속성 무학서"},
+            {34045, "검술 · 6단계 무공"},
+            {34046, "검술 · 6단계 무공"},
+            {34525, "검술 · 6단계 무공"},
+            {34410, "검술 계열 무학서"},
+            {34485, "검술 계열 무학서"},
+            {34118, "도법 · 6단계 무공"},
+            {34121, "도법 · 6단계 무공"},
+            {34122, "도법 · 6단계 무공"},
+            {34220, "창곤 · 6단계 무공"},
+            {34521, "격투 · 6단계 무공"},
+            {34466, "내공 계열 무학서"},
+            {34467, "내공 계열 무학서"},
+            {34615, "암기 · 5단계 무공"},
+            {34609, "암기 · 5단계 무공"},
+            {5039, "단조용 광물"},
+            {5045, "단조용 광물"},
+            {5042, "제작용 광물"},
+            {9114, "연단용 약초"},
+            {9113, "연단용 약초"},
+            {13038, "제작용 목재"},
+            {13039, "단조용 재료"},
+            {54451, "무학 수련 보조 재료"},
+            {54458, "무학 수련 보조 재료"},
+            {54042, "경맥 강화 재료"},
+            {54014, "합성 시 특수 효과 부여용"},
+            {18176, "설명상 15초간 생명력 최소 1 유지"},
+            {18175, "설명상 10초간 초식 재사용 시간 10% 감소"},
+            {18015, "기혈 +4,932"},
+            {18057, "진기 +1,357"},
+            {18114, "수련치 +5,203"},
+            {18107, "깨달음 +5,203"},
+            {18140, "음속성 +5"},
+            {18141, "양속성 +5"},
+            {18142, "강속성 +5"},
+            {18143, "유속성 +5"},
+            {18144, "독속성 +5"},
+            {2701200, "암흑 전용 검 · 신법 3,131 이상"},
+            {2702200, "암흑 전용 도 · 신법 3,131 이상"},
+            {2703200, "암흑 전용 창 · 신법 3,131 이상"},
+            {2704200, "암흑 전용 격투 · 신법 3,131 이상"},
+            {2705200, "암흑 전용 암기 · 신법 3,131 이상"},
+            {2506200, "암흑 전용 갑옷 · 체격 3,131 이상"},
+            {2507200, "암흑 전용 신발 · 체격 3,131 이상"},
+            {2508200, "암흑 전용 허리띠 · 체격 3,131 이상"},
+            {2801200, "암흑 전용 검 · 집중 3,131 이상"},
+            {2802200, "암흑 전용 도 · 집중 3,131 이상"},
+            {2803200, "암흑 전용 창 · 집중 3,131 이상"},
+            {2804200, "암흑 전용 격투 · 집중 3,131 이상"},
+            {2805200, "암흑 전용 암기 · 집중 3,131 이상"},
+        };
+        static readonly string[] Skill={"검술","도법","창곤","격투","내공","암기"};
+        static readonly string[] Parts={"기타 장비","무기","갑옷","신발","허리띠","반지","목걸이","패옥","보물","탈것","칭호","의상"};
+        static readonly string[] Sorts={"추천순","품질 높은순","단계 높은순","이름순","번호순","외공순","내공순","기혈순"};
+        static readonly string[] Grades={"모든 품질","고정 품질","고정 5 이상","무작위 품질"};
+        int sorter,grade;
+        string detail="",jump="";
+        readonly List<string> subs=new List<string>();
+        bool favorites;
+        void ResetSearch() {filter=grade=sorter=0;detail=jump="";favorites=false;query="";}
+        static string Classify(ItemPrototype p,out int kind) {
+            int t=p.type,sub=p.subType;
+            if(t==3 && (sub==15||sub==16)) {kind=1;return sub==15?"경공":"비권";}
+            if(t==4 && (sub==15||sub==16||sub==17||sub==20||sub==21)) {
+                kind=1;
+                int w;
+                if((sub==15||sub==20) && int.TryParse(p.miscvalue2,out w) && w>=0 && w<6)
+                    return Skill[w]+(sub==20?" 무학서":" 비급");
+                return sub==16?"서책":sub==17?"비술":sub==21?"무공서":"기타 비급";
+            }
+            if(t==1||t==8) {
+                kind=2;
+                if(t==8)return "특수 장비";
+                ItemEquip slot;
+                if(sub==1 && ItemEquip.mTemplateList!=null && ItemEquip.mTemplateList.TryGetValue(p.itemId,out slot) && slot!=null) {
+                    int w=(int)slot.subTypeId;
+                    if(w>=0 && w<6)return new[]{"검","도","창곤","격투","기타 무기","암기"}[w];
+                }
+                return sub>0 && sub<Parts.Length?Parts[sub]:"기타 장비";
+            }
+            if(t==3) {
+                kind=3;
+                switch(sub) {
+                    case 1:return "일반 재료";case 2:return "광물";case 3:return "약초";
+                    case 4:return "미끼";case 5:return "씨앗";case 11:case 12:return "경맥";
+                    case 18:case 19:case 20:return "무학 수련";case 21:return "비법 재료";
+                    case 23:return "영물";case 24:return "단련";default:return "기타 재료";
+                }
+            }
+            if(t==4) {
+                kind=4;
+                switch(sub) {
+                    case 3:return "선물";case 4:return "음식";case 5:return "단약";case 6:return "술";
+                    case 7:return "제조법";case 8:return "기예서";case 9:return "독약";case 10:return "낚싯대";
+                    case 11:return "투척";case 19:return "도보";case 22:return "언기";
+                    case 28:case 30:return "지도";default:return "기타 소비";
+                }
+            }
+            kind=5;return t==2?"임무 주의":t==5?"카드":t==7?"문파":"기타";
+        }
+        static void ReadStats(Entry e) {
+            // Compare the upper endpoint of base rolls, excluding affixes and upgrades.
+            if(e.kind!=2 || e.proto.attributeId<=0 || e.q.min==0 || e.lv.min==0) return;
+            List<FormulaBaseAttri> rows;
+            if(FormulaBaseAttri.mTemplateGroupList==null || !FormulaBaseAttri.mTemplateGroupList.TryGetValue(e.proto.attributeId,out rows) || rows==null) return;
+            foreach(var row in rows) {
+                int level=row.rate/10,quality=row.rate%10;
+                if(level<e.lv.min || level>e.lv.max || quality<e.q.min || quality>e.q.max) continue;
+                int top=row.maxRandom>row.minRandom?row.maxRandom-1:row.minRandom;
+                if(row.attriType==20)e.outer=Math.Max(e.outer,top);
+                if(row.attriType==21)e.inner=Math.Max(e.inner,top);
+                if(row.attriType==0)e.life=Math.Max(e.life,top);
+            }
+        }
+        static string Stats(Entry e) {
+            return (e.outer>0?"외공 "+e.outer+"  ":"")+(e.inner>0?"내공 "+e.inner+"  ":"")+(e.life>0?"기혈 "+e.life:"");
+        }
+        int Compare(Entry a,Entry b) {
+            int c=b.exact.CompareTo(a.exact);
+            if(c!=0)return c;
+            if(sorter==4)return a.id.CompareTo(b.id);
+            if(sorter==3) {c=string.CompareOrdinal(a.name,b.name);return c!=0?c:a.id.CompareTo(b.id);}
+            if(sorter==0) {
+                c=(b.tip!=null).CompareTo(a.tip!=null);
+                if(c!=0)return c;
+                if(a.tip==null)return a.id.CompareTo(b.id);
+            }
+            if(sorter==5)c=b.outer.CompareTo(a.outer);
+            if(sorter==6)c=b.inner.CompareTo(a.inner);
+            if(sorter==7)c=b.life.CompareTo(a.life);
+            if(c!=0)return c;
+            if(sorter==2) { c=b.lv.min.CompareTo(a.lv.min); if(c!=0)return c; }
+            c=b.q.min.CompareTo(a.q.min);if(c!=0)return c;
+            c=b.lv.min.CompareTo(a.lv.min);if(c!=0)return c;
+            c=b.q.max.CompareTo(a.q.max);if(c!=0)return c;
+            c=b.lv.max.CompareTo(a.lv.max);if(c!=0)return c;
+            return a.id.CompareTo(b.id);
+        }
+        void Find() {
+            matches.Clear();picked=null;page=0;qty="1";jump="";confirmQuest=false;
+            string q=Fold(query);subs.Clear();
+            long num;
+            bool digits=long.TryParse(q,out num);
+            foreach(var e in catalog) {
+                if(filter!=0 && filter!=e.kind) continue;
+                if(filter!=0 && !subs.Contains(e.category))subs.Add(e.category);
+                if(detail!="" && detail!=e.category || favorites && e.tip==null) continue;
+                if(grade==1 && !e.q.fixedValue || grade==2 && (!e.q.fixedValue || e.q.min<5) ||
+                   grade==3 && (e.q.min==0 || e.q.fixedValue))continue;
+                e.exact=digits?e.id==num:e.folded==q && q.Length>0;
+                if(!e.exact && q.Length>0 && !(digits?e.id.ToString().StartsWith(q,StringComparison.Ordinal):
+                    e.folded.Contains(q) || e.tags.Contains(q)))continue;
+                if(q.Length==0 && query.Trim().Length!=0)continue;
+                matches.Add(e);
+            }
+            subs.Sort(StringComparer.Ordinal);
+            matches.Sort(Compare);
         }
         void BuildList() {
-            var db=ItemPrototype.mTemplateList;
+            var db=ItemPrototype.mTemplateList;bands.Clear();
             catalog.Clear(); matches.Clear(); picked=null; confirmQuest=false; page=0;
             if (db==null || db.Count==0) {source=null;status="목록 준비 중 · 잠시 후 다시 열어 주세요";return;}
             source=db; sourceCount=db.Count;
@@ -115,24 +331,18 @@ namespace JianghuSolo {
                 if (p.itemId==54601 && p.nameId==54601 && p.type==3 && p.subType==15 && !e.folded.Contains("신행백변")) {
                     e.name="신행백변 ("+name+")"; e.folded=Fold(e.name);
                 }
-                e.category=Category(p.type,p.subType,out e.kind);
+                e.category=Classify(p,out e.kind);
+                e.q=Decode(p.quality); e.lv=Decode(p.levelPro);
+                Tips.TryGetValue(e.id,out e.tip);
+                if(e.tip!=null && e.kind==2 && e.id<2000000 && p.attributeId>=30000 && p.attributeId<=30003)
+                    e.tip="장비 · 모드별 기본 수치 확인";
+                e.tags=Fold(e.category+" "+e.tip+((p.type==3 && p.subType==15 || p.itemId==18100)?" 이동 속도 경공":""));
+                ReadStats(e);
                 catalog.Add(e);
             }
-            catalog.Sort((a,b)=>a.id.CompareTo(b.id));
+
             Find();
             status="이름이나 번호로 검색하고 아래 목록에서 선택하세요";
-        }
-        void Find() {
-            matches.Clear(); picked=null; page=0; qty="1"; confirmQuest=false;
-            string q=Fold(query);
-            if (query.Trim().Length!=0 && q.Length==0) return;
-            long num;
-            bool digits=long.TryParse(q,out num);
-            foreach(var e in catalog) {
-                if (filter!=0 && filter!=e.kind) continue;
-                if (digits ? e.id==num : e.folded==q) matches.Insert(0,e);
-                else if (q.Length==0 || (digits ? e.id.ToString().StartsWith(q,StringComparison.Ordinal) : e.folded.Contains(q))) matches.Add(e);
-            }
         }
         bool Live() { return panel && !broken && current!=null && ReferenceEquals(current,Player()); }
         static bool Number(string s,int min,int max,out int n) {
@@ -192,44 +402,82 @@ namespace JianghuSolo {
             GUI.SetNextControlName(id);
             return GUI.TextField(new Rect(x,y,w,32),value,field);
         }
+        void Line(int x,int y,int w,string text,GUIStyle style) {GUI.Label(new Rect(x,y,w,28),text,style);}
+        void Go(int p) {page=p;picked=null;confirmQuest=false;jump="";qty="1";}
         void DrawItems() {
-            if (!ReferenceEquals(source,ItemPrototype.mTemplateList) || (source!=null && source.Count!=sourceCount)) BuildList();
-            string s=InputBox(20,96,239,"js_query",query);
-            if (Button(265,96,84,"붙여넣기")) s=GUIUtility.systemCopyBuffer??"";
-            if (Button(355,96,104,"신행백변")) {s="신행백변";filter=0;query=s;Find();}
-            if (Button(465,96,65,"지우기")) {s="";filter=0;query=s;Find();}
+            if(!ReferenceEquals(source,ItemPrototype.mTemplateList) || (source!=null && source.Count!=sourceCount)) BuildList();
+            string s=InputBox(20,95,226,"js_query",query);
+            if(Button(252,95,85,"붙여넣기"))s=GUIUtility.systemCopyBuffer??"";
+            if(Button(343,95,100,"신행백변")) {ResetSearch();s="신행백변";}
+            if(Button(449,95,81,"지우기")) {ResetSearch();s="";Find();}
             s=s.Replace("\n","").Replace("\r","");
-            if (s.Length>64) s=s.Substring(0,64);
-            if (s!=query) {query=s;Find();}
-            for (int i=0;i<Filters.Length;i++)
-                if (Button(20+i*86,136,80,Filters[i],filter==i)) {filter=i;Find();}
-            int last=Math.Max(0,(matches.Count-1)/PageSize);
-            Text(175,"검색 "+matches.Count.ToString("N0")+"건    ·    "+(page+1)+" / "+(last+1)+"쪽",label);
-            if (Button(292,174,78,"이전") && page>0) {page--;picked=null;confirmQuest=false;}
-            if (Button(375,174,78,"다음") && page<last) {page++;picked=null;confirmQuest=false;}
-            if (Button(458,174,72,"갱신")) BuildList();
-            if (matches.Count==0) Text(234,"결과 없음 · 전체 분류 또는 아이템 번호로 검색하세요",box);
-            for(int i=0;i<PageSize;i++) {
-                int j=page*PageSize+i;
-                if (j>=matches.Count) break;
-                var e=matches[j];
-                if (Button(20,214+i*36,510,e.id+"    "+Short(e.name,18)+"    · "+e.category+"   등급 "+e.proto.quality,picked==e)) {
-                    picked=e; qty="1";confirmQuest=false;
-                    status="선택한 항목과 수량을 확인하고 추가를 누르세요";
+            if(s.Length>64)s=s.Substring(0,64);
+            if(s!=query) {query=s;Find();}
+            for(int i=0;i<Filters.Length;i++)
+                if(Button(20+i*86,135,80,Filters[i],filter==i)) {filter=i;detail="";Find();}
+            if(Button(551,12,125,"추천만 보기",favorites)) {favorites=!favorites;Find();}
+            if(Button(684,12,123,Grades[grade],grade!=0)) {grade=(grade+1)%4;Find();}
+            if(Button(815,12,103,"갱신")) BuildList();
+            for(int i=0;i<Sorts.Length;i++)
+                if(Button(551+i%4*93,54+i/4*38,88,Sorts[i],sorter==i)){sorter=i;Find();}
+            Line(550,137,365,sorter>=5?"장비 기본 수치의 최대 예상값 기준":"품질·단계는 최저 보장값이 높은 순서로 비교",label);
+            if(filter==0) {
+                Line(551,183,370,"종류별 빠른 검색",title);
+                for (int i=1;i<Filters.Length;i++)
+                    if(Button(551+(i-1)%3*124,224+(i-1)/3*38,117,Filters[i]+" 보기")){filter=i;detail="";Find();}
+                if(Button(799,262,117,"이동 추천")){ResetSearch();favorites=true;query="이동";Find();}
+                Line(551,316,365,"종류를 고르면 세부 분류가 열립니다.",label);
+                Line(551,352,365,"예시   검술 · 경공 · 갑옷 · 광물 · 단약",label);
+            } else {
+                Line(551,177,365,Filters[filter]+"   /   세부 분류",box);
+                for(int i=0;i<=subs.Count;i++) {
+                    string cat=i==0?"":subs[i-1];
+                    if(Button(551+(i%3)*124,213+i/3*37,117,cat==""?"모두":cat,detail==cat)){detail=cat;Find();}
                 }
             }
-            if (picked!=null) {
-                Text(470,Short(picked.name,20)+"   #"+picked.id+"   · "+picked.category,box);
+            int last=Math.Max(0,(matches.Count-1)/PageSize);
+            Line(20,177,200,matches.Count.ToString("N0")+"건    "+(page+1)+" / "+(last+1)+"쪽",label);
+            if(Button(219,174,65,"이전") && page>0)Go(page-1);
+            if(Button(290,174,65,"다음") && page<last)Go(page+1);
+            jump=InputBox(361,174,87,"js_jump",jump);
+            if(Button(454,174,76,"쪽 이동")) {
+                int n;if(Number(jump,1,last+1,out n))Go(n-1);else status="쪽 번호를 확인하세요";
+            }
+            if(matches.Count==0)Text(252,"검색 결과 없음 · 지우기로 검색 조건을 초기화하세요",box);
+            for(int i=0;i<PageSize;i++) {
+                int j=page*PageSize+i;if(j>=matches.Count)break;
+                var e=matches[j];
+                string col=sorter==5?"외공 "+e.outer:sorter==6?"내공 "+e.inner:sorter==7?"기혈 "+e.life:"품질 "+e.q.range+"   Lv."+e.lv.range;
+                if(Button(20,214+i*36,510,e.id+"    "+(e.tip!=null?"★ ":"")+Short(e.name,12)+"    "+e.category+"    "+col,picked==e)){
+                    picked=e;qty="1";confirmQuest=false;status="선택한 항목과 수량을 확인하세요";
+                }
+            }
+            Paint(new Rect(549,442,370,161),Slate);
+            if(picked!=null) {
+                var v=picked;
+                Text(470,Short(v.name,20)+"   #"+v.id+"   · "+v.category,box);
+                Line(561,450,351,"품질 "+v.q.range+"   /   단계 "+v.lv.range,box);
+                string labelQ=v.q.min==0?"품질 자료 없음":v.q.fixedValue?"고정 품질":"무작위 · 품질 "+v.q.max+" 확률 "+v.q.chance.ToString("0.##")+"%";
+                if(v.q.fixedValue && v.kind==2 && v.q.min<=5)labelQ+=" · "+new[]{"","열등","보통","정교","무결","완벽"}[v.q.min];
+                Line(561,482,351,labelQ,label);
+                string stats=Stats(v);
+                Line(561,513,351,stats.Length==0?"": "기본 상한   "+stats,label);
+                Line(561,551,349,Short(v.tip??(v.proto.type==2?"임무 진행에 영향을 줄 수 있습니다":v.category),24),box);
                 Text(510,"수량",label);
                 string n=InputBox(68,508,89,"js_qty",qty);
-                if (n!=qty) {qty=n; confirmQuest=false;}
-                if (Button(164,508,56,"1")) {qty="1";confirmQuest=false;}
-                if (Button(225,508,56,"10")) {qty="10";confirmQuest=false;}
-                if (Button(286,508,56,"99")) {qty="99";confirmQuest=false;}
-                if (Button(348,508,182,confirmQuest?"임무 영향 확인 · 지급":"가방에 추가",true)) AddSelected();
-            } else Text(483,"목록에서 항목을 누르면 수량과 지급 버튼이 표시됩니다.",label);
+                if(n!=qty){qty=n;confirmQuest=false;}
+                if(Button(164,508,56,"1")){qty="1";confirmQuest=false;}
+                if(Button(225,508,56,"10")){qty="10";confirmQuest=false;}
+                if(Button(286,508,56,"99")){qty="99";confirmQuest=false;}
+                if(Button(348,508,182,confirmQuest?"임무 영향 확인 · 지급":"가방에 추가",true))AddSelected();
+            } else {
+                Text(483,"목록을 선택하면 오른쪽에 품질과 추천 용도가 표시됩니다.",label);
+                Line(561,459,345,"★   추천 아이템",title);
+                Line(561,501,345,"품질 1~5는 생성할 때 결정됩니다.",label);
+                Line(561,536,345,"Lv.은 품질과 별개인 아이템 단계입니다.",label);
+                Line(561,568,345,"무작위 옵션과 강화 효과는 제외됩니다.",label);
+            }
         }
-
         void ResetFlags() {
             ClearList(); target=""; resource=-1; items=false; editing=false;
             hp = mp = qg = energy = false;
@@ -385,9 +633,9 @@ namespace JianghuSolo {
             return hit && Application.isFocused && panel && !broken;
         }
         void Draw() {
-            Paint(new Rect(0,0,550,625),Ink);
-            Paint(new Rect(0,0,550,3),Gold);
-            Text(11,"강호  /  SOLO   0.3",title);
+            Paint(new Rect(0,0,items?940:550,625),Ink);
+            Paint(new Rect(0,0,items?940:550,3),Gold);
+            Text(11,"강호  /  SOLO   0.4",title);
             if (Button(294,10,124,"F10  회복 해제")) { ResetFlags(); Hide(); return; }
             if (Button(424,10,106,"F8  접기")) { Hide(); return; }
             if (broken || current == null) { Text(60,status,box); return; }
@@ -395,7 +643,7 @@ namespace JianghuSolo {
                 items=false; picked=null; confirmQuest=false; GUI.FocusControl(null); status="기본값을 직접 입력할 수 있습니다";
             }
             if (Button(277,50,253,"비급 · 아이템 검색",items) && !items) {
-                items=true; target=""; GUI.FocusControl(null); BuildList();
+                items=true; Paint(new Rect(530,0,410,625),Ink); target=""; GUI.FocusControl(null); BuildList();
             }
             if (items) DrawItems(); else DrawStats();
             string focus=GUI.GetNameOfFocusedControl();
@@ -442,7 +690,7 @@ namespace JianghuSolo {
             int depth=GUI.depth;
             try {
                 Styles();
-                float s=Mathf.Min(1f,Mathf.Min(Screen.width/582f,Screen.height/660f));
+                float s=Mathf.Min(1f,Mathf.Min(Screen.width/(items?972f:582f),Screen.height/660f));
                 GUI.depth=-1000;
                 GUI.matrix=Matrix4x4.TRS(new Vector3(14*s,16*s,0),Quaternion.identity,new Vector3(s,s,1));
                 Draw();

@@ -6,7 +6,7 @@
 |---|---|---|
 | **처음 설치** | **[전체 한글패치 v1.3 ZIP](https://github.com/szara7678/Jianghu2-KO/releases/download/v1.3/Jianghu2_KO_v13.zip)** | BepInEx, 글꼴, 번역 DB, 사전, 메뉴 보정 포함 |
 | v1.2에서 한글이 나오는 분 | [업데이트 ZIP](https://github.com/szara7678/Jianghu2-KO/releases/download/v1.3/Jianghu2_KO_v12_to_v13.zip) | db2.txt와 JianghuKO.txt만 교체 |
-| 선택 사항 | [강호 Solo v0.3 ZIP](https://github.com/szara7678/Jianghu2-KO/releases/download/v1.3/JianghuSolo_v03.zip) | 한글 아이템 검색 · 능력치 직접 설정 · 소스 포함 |
+| 선택 사항 | [강호 Solo v0.4 ZIP](https://github.com/szara7678/Jianghu2-KO/releases/download/v1.3/JianghuSolo_v04.zip) | 세부 분류 · 품질과 능력별 정렬 · 추천 89종 |
 
 전체판과 업데이트판 중 **하나만** 받으세요. 한글패치 v1.3이 이미 설치돼 있으면 트레이너 ZIP만 받으면 됩니다. Python, Build.cmd, 0511 ZIP은 필요 없습니다. GitHub 아래쪽의 Source code는 개발용입니다.
 
@@ -26,10 +26,12 @@
 - `下一站江湖Ⅱ_Data/StreamingAssets/DB/db2.txt`
 - `BepInEx/Translation/ko/Text/JianghuKO.txt`
 
-## 선택 설치 · 강호 Solo v0.3
+## 선택 설치 · 강호 Solo v0.4
 
-**별도 슬롯에 먼저 저장하세요.** 게임 종료 후 트레이너 ZIP의 BepInEx 폴더를 실행 파일 옆에 병합합니다. v0.1 또는 v0.2 사용자는 기존 `BepInEx/plugins/JianghuSolo.dll`만 교체해도 됩니다.
+**별도 슬롯에 먼저 저장하세요.** 게임 종료 후 트레이너 ZIP의 BepInEx 폴더를 실행 파일 옆에 병합합니다. v0.1~v0.3 사용자는 기존 `BepInEx/plugins/JianghuSolo.dll`만 교체해도 됩니다.
 
+- **[추천 아이템 89종과 ID 보기](https://github.com/szara7678/Jianghu2-KO/blob/main/trainer/ITEMS.md)**. F8 → 비급 · 아이템 검색 → 추천만 보기 → 장비 → 검 → 외공순으로 골라 보세요. 이동 추천은 초상비, 답설, 침랑단 등을 모아 보여 줍니다.
+- v0.3의 등급 1000은 품질 확률표 번호였습니다. v0.4에서는 품질 1~5와 최고 품질 확률 3%로 표시합니다. 단계(Lv.)는 품질과 분리했습니다. 외공·내공·기혈순은 현재 모드에서 생성 가능한 기본 수치 상한을 비교합니다.
 - **F8 → 비급 · 아이템 검색 → 신행백변 → 54601 신행백변 선택 → 수량 1 → 가방에 추가**. 비급을 얻은 다음 경공 화면에서 습득하세요. 다른 아이템은 이름 일부나 번호로 검색합니다. 붙여넣기도 가능합니다.
 - **회복 · 능력치 → 분류 → 항목 → 목표 기본값 입력 → 값 설정**으로 35종의 기본값을 0~9,999 범위에서 바꿉니다. 소지금·수련치·깨달음은 하단에서 각각 선택해 0~999,999,999 범위로 설정합니다. 장비나 게임 보정으로 합계는 달라질 수 있습니다.
 - 임무 물품과 큰 수치 변경은 진행에 영향을 줄 수 있습니다. 저장 전 결과를 확인하세요. 단축키는 회복 · 능력치 탭에서 입력칸을 벗어난 후 사용합니다. F1~F4는 기혈·진기·경공·활력 회복입니다.
@@ -37,9 +39,9 @@
 - F6 분류 → F7 항목 → F9 추가량 → Ctrl+4로 능력과 숙련 35개 중 한 항목을 올립니다. 게임의 한도 및 돌파 조건이 적용됩니다.
 - F10은 회복을 끄고 선택과 배수를 초기화합니다. **이미 추가한 수치는 되돌리지 않습니다.**
 
-v0.3은 게임 DLL을 참조해 컴파일하고 모의 테스트 195건을 통과했습니다. 4개 모드의 DB로 검색과 모의 지급을 검사했습니다. 실제 게임에서의 한글 입력, 지급 및 저장·재접속은 확인 전입니다.
+v0.4는 게임 DLL을 참조해 컴파일하고 모의 테스트 294건을 통과했습니다. 4개 모드의 DB로 세부 분류, 확률, 정렬, 검색과 모의 지급을 검사했습니다. 실제 게임에서의 한글 입력, 지급 및 저장·재접속은 확인 전입니다.
 
-[단축키와 복구 방법](https://github.com/szara7678/Jianghu2-KO/blob/main/trainer/README.md) · [C# 소스](https://github.com/szara7678/Jianghu2-KO/blob/main/trainer/JianghuSolo.cs) · [이전 v0.2](https://github.com/szara7678/Jianghu2-KO/releases/download/v1.3/JianghuSolo_v02.zip) · [이전 v0.1](https://github.com/szara7678/Jianghu2-KO/raw/refs/heads/main/downloads/JianghuSolo_v01.zip)
+[단축키와 복구 방법](https://github.com/szara7678/Jianghu2-KO/blob/main/trainer/README.md) · [C# 소스](https://github.com/szara7678/Jianghu2-KO/blob/main/trainer/JianghuSolo.cs) · [이전 v0.3](https://github.com/szara7678/Jianghu2-KO/releases/download/v1.3/JianghuSolo_v03.zip) · [이전 v0.2](https://github.com/szara7678/Jianghu2-KO/releases/download/v1.3/JianghuSolo_v02.zip) · [이전 v0.1](https://github.com/szara7678/Jianghu2-KO/raw/refs/heads/main/downloads/JianghuSolo_v01.zip)
 
 ## 문제 해결과 원상복구
 
