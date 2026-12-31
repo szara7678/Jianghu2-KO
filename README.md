@@ -1,12 +1,40 @@
 # 하일참강호 2 한글패치
 
-**최신 공개판 v1.3** · 下一站江湖Ⅱ · Windows Steam **1.1.51(95)** 기준 · 2026-12-30
+**최신 한글패치 v1.3** · 下一站江湖Ⅱ · Windows Steam **1.1.51(95)** 기준
 
-[한글패치 생성 도구 ZIP](https://github.com/szara7678/Jianghu2-KO/raw/refs/heads/main/downloads/Jianghu2_KO_Builder_v13.zip)　|　[최신 릴리스](https://github.com/szara7678/Jianghu2-KO/releases/latest)　|　[싱글플레이 트레이너 v0.1](trainer/README.md)
+## 기존 v1.2 사용자
 
-게임 폴더를 통째로 복사할 필요 없이 Steam에서 그대로 실행합니다. 오프라인 사전과 번역 DB를 사용하며 실시간 AI 번역이나 API 키가 필요 없습니다. 게임 제작사와 무관한 비공식 패치입니다.
+### [v1.2 → v1.3 업데이트 ZIP 바로 받기](https://github.com/szara7678/Jianghu2-KO/raw/refs/heads/main/downloads/Jianghu2_KO_v12_to_v13.zip)
 
-> **무엇을 받나요?** 공개용 ZIP은 패치 생성 도구입니다. 원작 게임 DB와 기존 모드 묶음은 재배포하지 않습니다. 아래 두 ZIP 중 **생성 도구만** 압축을 풀고 0511 ZIP은 그대로 두세요. 기존에 완성본 Jianghu2_KO_v13.zip을 받았다면 바로 2단계로 가세요. 트레이너는 선택 사항입니다.
+게임에서 이미 한글이 잘 나오면 **이 ZIP 하나만** 받으세요. Python, Build.cmd, 0511 ZIP은 필요 없습니다.
+
+1. 게임을 끄고 Steam 라이브러리에서 게임 우클릭 → 관리 → 로컬 파일 탐색으로 이동합니다. `下一站江湖Ⅱ.exe`와 `UnityPlayer.dll`이 함께 있는 폴더를 엽니다.
+2. 아래 두 파일을 게임 밖에 백업합니다. ZIP을 풀어 나온 **`BepInEx`와 `下一站江湖Ⅱ_Data` 두 폴더**를 실행 파일 옆에 붙여넣고 병합과 덮어쓰기를 선택합니다. 압축을 풀 때 생긴 바깥 폴더는 복사하지 마세요.
+3. 기존 중국어 간체 설정 그대로 Steam에서 실행합니다. 계승 화면에서 ‘상속 선택’이 **‘계승할 항목’**으로 바뀌었는지 확인하세요.
+
+교체되는 파일은 두 개입니다. 메뉴 플러그인과 트레이너는 그대로 유지됩니다.
+
+- `下一站江湖Ⅱ_Data/StreamingAssets/DB/db2.txt`
+- `BepInEx/Translation/ko/Text/JianghuKO.txt`
+
+게임을 업데이트해 버전이 달라졌다면 이전 DB를 덮어쓰지 마세요. 이 업데이트를 취소하려면 게임을 종료하고 백업한 두 파일만 복원하세요.
+
+<details>
+<summary>업데이트 ZIP 검증 정보</summary>
+
+파일명 `Jianghu2_KO_v12_to_v13.zip` · 7,074,271바이트
+
+SHA-256 `b871b35171bb1328b73a0aa760ab236eabb97c3e6a87fbf92b8c549bfc82dcdc`
+
+</details>
+
+## 처음 설치하는 분
+
+이 업데이트 ZIP에는 기존 한글패치에 필요한 플러그인과 글꼴이 없습니다. 처음 설치할 때는 아래 생성 도구로 전체 ZIP을 만드세요. GitHub의 **Source code**는 개발용 파일입니다.
+
+[전체 패치 생성 도구 ZIP](https://github.com/szara7678/Jianghu2-KO/raw/refs/heads/main/downloads/Jianghu2_KO_Builder_v13.zip) · [릴리스](https://github.com/szara7678/Jianghu2-KO/releases/latest) · [선택 설치 · 트레이너](trainer/README.md)
+
+Steam에서 바로 실행하는 비공식 오프라인 한글패치입니다. 별도의 AI 번역 서비스나 API 키는 필요 없습니다.
 
 ## 1. 내 PC에서 한글패치 ZIP 만들기
 
@@ -18,11 +46,6 @@
 6. 검증을 통과하면 Build.cmd 옆에 **Jianghu2_KO_v13.zip**이 생깁니다. 생성 도구는 게임 폴더를 읽기만 합니다. 원본 버전이나 해시가 다르면 중단합니다. 다른 버전의 DB를 억지로 덮어쓰지 마세요.
 
 ## 2. 완성된 ZIP 설치
-
-**v1.2에서 한글이 잘 나오고 게임 버전도 같다면** 아래 두 파일을 백업하고 같은 경로에 교체하는 것으로 충분합니다. v1.2의 메뉴 보정 DLL은 유지하세요.
-
-- 下一站江湖Ⅱ_Data/StreamingAssets/DB/db2.txt
-- BepInEx/Translation/ko/Text/JianghuKO.txt
 
 **처음 설치하거나 숫자 메뉴가 나온다면** 다음 순서를 따르세요.
 
@@ -61,6 +84,10 @@
 
 [원작 Steam](https://store.steampowered.com/app/1606180/) · [netnk9151의 0511 한글패치](https://github.com/netnk9151/Xyzj2OverLlm_KO/releases/tag/Korean0511) · [Xyzj2OverLlm](https://github.com/joshfreitas1984/Xyzj2OverLlm) · [BepInEx](https://github.com/BepInEx/BepInEx) · [XUnity.AutoTranslator](https://github.com/bbepis/XUnity.AutoTranslator)
 
-원작 및 기존 패치의 권리는 각 권리자에게 있습니다. 저장소에는 보정 데이터, 신규 메뉴 DLL 및 소스, 로컬 생성 코드와 두 DLL의 경로 처리 수정 차이만 포함합니다. 적용 대상 SHA-256은 build_patch.py, 결과 파일별 SHA-256은 manifest.json에 있습니다. translations.json은 해당 DB 버전에 한정된 LF 기준 행 번호와 사전 보정값입니다.
+원작 및 기존 패치의 권리는 각 권리자에게 있습니다. 업데이트 ZIP에는 번역된 DB와 사전이 포함됩니다. 전체 패치 생성 도구는 원본 게임과 기존 모드 파일을 PC에서 읽습니다. 적용 대상 SHA-256은 build_patch.py, 결과 파일별 SHA-256은 manifest.json에 있습니다. translations.json은 해당 DB 버전에 한정된 LF 기준 행 번호와 사전 보정값입니다.
+
+### 업데이트 배포 방식
+
+같은 게임 버전과 기존 플러그인에 맞는 번역 업데이트는 게임 실행 폴더에 그대로 덮어쓸 수 있는 ZIP으로 제공합니다. [패키지 생성 스크립트](dev/package_update.py)는 이전 전체본과 새 전체본의 DB 구조 및 플러그인 변경 여부를 검사하고 두 파일을 원래 경로로 묶습니다. 이 작업은 배포자가 수행합니다.
 
 오류 제보는 [Issues](https://github.com/szara7678/Jianghu2-KO/issues)에 게임 버전, 패치 버전, 화면 위치, 문제가 된 문구를 남겨 주세요. 로그의 개인 경로와 계정 정보는 가리고 게임 DB나 세이브는 공개하지 마세요.
